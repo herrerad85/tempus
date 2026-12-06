@@ -36,7 +36,12 @@ public class MediaAnnotationClient {
 
     public Call<ApiResponse> scrobble(String id, boolean submission) {
         Log.d(TAG, "scrobble()");
-        return mediaAnnotationService.scrobble(subsonic.getParams(), id, submission);
+        return mediaAnnotationService.scrobble(subsonic.getParams(), id, submission, null);
+    }
+
+    public Call<ApiResponse> scrobblePlayedAt(String id, long time) {
+        Log.d(TAG, "scrobblePlayedAt()");
+        return mediaAnnotationService.scrobble(subsonic.getParams(), id, true, time);
     }
 
     public Call<ApiResponse> reportPlayback(String mediaId, String mediaType, long positionMs, String state, float playbackRate, boolean ignoreScrobble) {

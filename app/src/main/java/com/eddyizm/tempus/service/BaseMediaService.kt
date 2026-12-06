@@ -42,6 +42,7 @@ import com.eddyizm.tempus.equalizer.DefaultBackend
 import com.eddyizm.tempus.equalizer.ParametricBackend
 import com.eddyizm.tempus.equalizer.ParametricEqAudioProcessor
 import androidx.mediarouter.media.MediaRouter
+import com.eddyizm.tempus.repository.PendingScrobbleRepository
 import com.eddyizm.tempus.repository.QueueRepository
 import com.eddyizm.tempus.subsonic.base.ApiResponse
 import com.eddyizm.tempus.subsonic.models.NowPlayingEntry
@@ -956,6 +957,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         applyUpnpSwitch()
         App.getInstance().preferences.registerOnSharedPreferenceChangeListener(upnpSwitchListener)
         restorePlayerFromQueue(mediaLibrarySession.player)
+        PendingScrobbleRepository.flush()
     }
 
     override fun onGetSession(controllerInfo: ControllerInfo): MediaLibrarySession {
@@ -1413,6 +1415,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     }
                 }
                 restartIfFailed()
+                PendingScrobbleRepository.flush()
             }
         }
 
@@ -1436,6 +1439,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             lastNetwork = network
             lastTransport = transport
 
+            PendingScrobbleRepository.flush()
             recheckAddress(network, transport, true)
             if (!transportChanged) return
 

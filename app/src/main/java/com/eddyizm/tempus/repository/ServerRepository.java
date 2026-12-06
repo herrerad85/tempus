@@ -77,6 +77,7 @@ public class ServerRepository {
         @Override
         public void run() {
             serverDao.delete(server);
+            PendingScrobbleRepository.forgetServer(server.getServerId());
         }
     }
 }

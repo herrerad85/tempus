@@ -30,6 +30,7 @@ import com.eddyizm.tempus.repository.QueueRepository;
 import com.eddyizm.tempus.repository.SongRepository;
 import com.eddyizm.tempus.subsonic.models.Child;
 import com.eddyizm.tempus.subsonic.models.InternetRadioStation;
+import com.eddyizm.tempus.subsonic.models.NowPlayingEntry;
 import com.eddyizm.tempus.subsonic.models.PodcastEpisode;
 import com.eddyizm.tempus.util.Constants;
 import com.eddyizm.tempus.util.MappingUtil;
@@ -712,7 +713,10 @@ public class MediaManager {
             return;
         }
 
-        getSongRepository().reportPlayback(mediaItem.mediaMetadata.extras.getString("id"), mediaType, positionMs, state, playbackRate, !Preferences.isScrobblingEnabled());
+        long durationMs = mediaItem.mediaMetadata.extras.getInt("duration") * 1000L;
+        boolean keepIfLost = NowPlayingEntry.STATE_STOPPED.equals(state) && "song".equals(mediaType)
+                && Preferences.isScrobblingEnabled() && meetsScrobbleThreshold(positionMs, durationMs);
+        getSongRepository().reportPlayback(mediaItem.mediaMetadata.extras.getString("id"), mediaType, positionMs, state, playbackRate, !Preferences.isScrobblingEnabled(), keepIfLost);
     }
 
     // Last.fm rule: a play counts once it has passed half the track or 4 minutes, whichever comes first; never under 30 seconds.

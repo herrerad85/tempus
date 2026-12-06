@@ -20,7 +20,7 @@ public interface MediaAnnotationService {
     Call<ApiResponse> setRating(@QueryMap Map<String, String> params, @Query("id") String id, @Query("rating") int rating);
 
     @GET("scrobble")
-    Call<ApiResponse> scrobble(@QueryMap Map<String, String> params, @Query("id") String id, @Query("submission") Boolean submission);
+    Call<ApiResponse> scrobble(@QueryMap Map<String, String> params, @Query("id") String id, @Query("submission") Boolean submission, @Query("time") Long time);
 
     @GET("reportPlayback")
     Call<ApiResponse> reportPlayback(@QueryMap Map<String, String> params, @Query("mediaId") String mediaId, @Query("mediaType") String mediaType, @Query("positionMs") Long positionMs, @Query("state") String state, @Query("playbackRate") Float playbackRate, @Query("ignoreScrobble") Boolean ignoreScrobble);

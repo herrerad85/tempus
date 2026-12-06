@@ -10,8 +10,8 @@ import com.eddyizm.tempus.subsonic.base.ApiResponse;
 import com.eddyizm.tempus.subsonic.models.Child;
 import com.eddyizm.tempus.subsonic.models.SubsonicResponse;
 import com.eddyizm.tempus.util.Constants.SeedType;
+import com.eddyizm.tempus.util.Preferences;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -385,20 +385,32 @@ public class SongRepository {
     }
 
     public void scrobble(String id, boolean submission) {
+        long playedAt = System.currentTimeMillis();
+        String serverId = Preferences.getServerId();
         App.getSubsonicClientInstance(false).getMediaAnnotationClient().scrobble(id, submission).enqueue(new Callback<ApiResponse>() {
-            @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {}
-            @Override public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {}
+            @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
+                PendingScrobbleRepository.afterFirstSend(response, id, serverId, playedAt, submission);
+            }
+            @Override public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
+                if (submission) PendingScrobbleRepository.add(id, serverId, playedAt);
+            }
         });
     }
 
-    public void reportPlayback(String mediaId, String mediaType, long positionMs, String state, float playbackRate, boolean ignoreScrobble) {
+    public void reportPlayback(String mediaId, String mediaType, long positionMs, String state, float playbackRate, boolean ignoreScrobble, boolean keepIfLost) {
+        long reportedAt = System.currentTimeMillis();
+        String serverId = Preferences.getServerId();
         // One thread keeps stopped, starting and playing in order, since the server counts plays from that sequence.
         PLAYBACK_REPORTS.execute(() -> {
+            Response<ApiResponse> response;
             try {
-                App.getSubsonicClientInstance(false).getMediaAnnotationClient().reportPlayback(mediaId, mediaType, positionMs, state, playbackRate, ignoreScrobble).execute();
-            } catch (IOException e) {
+                response = App.getSubsonicClientInstance(false).getMediaAnnotationClient().reportPlayback(mediaId, mediaType, positionMs, state, playbackRate, ignoreScrobble).execute();
+            } catch (Exception e) {
                 Log.w(TAG, "reportPlayback failed", e);
+                if (keepIfLost) PendingScrobbleRepository.add(mediaId, serverId, reportedAt);
+                return;
             }
+            PendingScrobbleRepository.afterFirstSend(response, mediaId, serverId, reportedAt, keepIfLost);
         });
     }
 
