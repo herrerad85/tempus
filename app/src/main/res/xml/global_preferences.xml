@@ -283,6 +283,48 @@
             app:summary="@string/settings_summary_skip_min_star_rating"
             app:title="@string/settings_title_skip_min_star_rating" />
 
+        <SwitchPreference
+            android:title="@string/settings_music_seek_buttons_title"
+            android:defaultValue="false"
+            android:summary="@string/settings_music_seek_buttons_summary"
+            android:key="music_seek_buttons" />
+
+        <ListPreference
+            app:defaultValue="10"
+            app:dialogTitle="@string/settings_music_seek_back"
+            app:entries="@array/music_seek_increment_titles"
+            app:entryValues="@array/music_seek_increment_values"
+            app:key="music_seek_back"
+            app:title="@string/settings_music_seek_back"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:defaultValue="10"
+            app:dialogTitle="@string/settings_music_seek_forward"
+            app:entries="@array/music_seek_increment_titles"
+            app:entryValues="@array/music_seek_increment_values"
+            app:key="music_seek_forward"
+            app:title="@string/settings_music_seek_forward"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:defaultValue="5"
+            app:dialogTitle="@string/settings_podcast_seek_back"
+            app:entries="@array/podcast_seek_increment_titles"
+            app:entryValues="@array/podcast_seek_increment_values"
+            app:key="podcast_seek_back"
+            app:title="@string/settings_podcast_seek_back"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:defaultValue="15"
+            app:dialogTitle="@string/settings_podcast_seek_forward"
+            app:entries="@array/podcast_seek_increment_titles"
+            app:entryValues="@array/podcast_seek_increment_values"
+            app:key="podcast_seek_forward"
+            app:title="@string/settings_podcast_seek_forward"
+            app:useSimpleSummaryProvider="true" />
+
     </com.eddyizm.tempus.util.ClickablePreferenceCategory>
 
     <com.eddyizm.tempus.util.ClickablePreferenceCategory

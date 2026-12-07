@@ -1,5 +1,6 @@
 package com.eddyizm.tempus.ui.fragment;
 
+import android.annotation.SuppressLint;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
@@ -83,11 +84,15 @@ import java.util.Objects;
 @UnstableApi
 public class PlayerControllerFragment extends Fragment {
     private static final String TAG = "PlayerCoverFragment";
+    private static final float MEDIA3_DISABLED_BUTTON_ALPHA = 0.33f;
 
     private InnerFragmentPlayerControllerBinding bind;
     private com.eddyizm.tempus.lan.LanPlayerAdapter remotePlayer;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener lanSwitchListener = (prefs, key) -> {
         if (Preferences.LAN_REMOTE_ENABLED.equals(key)) updateRemoteToggleVisibility();
+    };
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener seekIncrementsListener = (prefs, key) -> {
+        if (Preferences.SEEK_INCREMENT_KEYS.contains(key)) refreshSeekButtons();
     };
     private boolean renderingRemote;
     private ViewPager2 playerMediaCoverViewPager;
@@ -156,12 +161,23 @@ public class PlayerControllerFragment extends Fragment {
         super.onStart();
         initializeBrowser();
         bindMediaController();
+        com.eddyizm.tempus.App.getInstance().getPreferences().registerOnSharedPreferenceChangeListener(seekIncrementsListener);
     }
 
     @Override
     public void onStop() {
+        com.eddyizm.tempus.App.getInstance().getPreferences().unregisterOnSharedPreferenceChangeListener(seekIncrementsListener);
         releaseBrowser();
         super.onStop();
+    }
+
+    private void refreshSeekButtons() {
+        if (com.eddyizm.tempus.lan.LanRemoteSession.isActive()) {
+            refreshPlaybackDestination();
+            return;
+        }
+        MediaBrowser browser = getBrowser();
+        if (browser != null) setMediaControllerUI(browser);
     }
 
     @Override
@@ -186,10 +202,12 @@ public class PlayerControllerFragment extends Fragment {
             bind.playerRemoteToggle.setSelected(true);
             bind.nowPlayingMediaControllerView.setShowShuffleButton(true);
             bind.nowPlayingMediaControllerView.setRepeatToggleModes(RepeatModeUtil.REPEAT_TOGGLE_MODE_ALL | RepeatModeUtil.REPEAT_TOGGLE_MODE_ONE);
-            bind.nowPlayingMediaControllerView.setShowRewindButton(false);
-            bind.nowPlayingMediaControllerView.setShowFastForwardButton(false);
+            bind.nowPlayingMediaControllerView.setShowRewindButton(Preferences.isMusicSeekButtonsEnabled());
+            bind.nowPlayingMediaControllerView.setShowFastForwardButton(Preferences.isMusicSeekButtonsEnabled());
+            setMusicSeekButtonAmounts(remotePlayer);
             bind.nowPlayingMediaControllerView.setShowPreviousButton(true);
             bind.nowPlayingMediaControllerView.setShowNextButton(true);
+            setPodcastSeekButtonsVisible(false);
             playbackSpeedButton.setVisibility(View.VISIBLE);
             skipSilenceToggleButton.setVisibility(View.GONE);
             buttonFavorite.setVisibility(View.VISIBLE);
@@ -241,6 +259,14 @@ public class PlayerControllerFragment extends Fragment {
         sleepTimerContainer = bind.getRoot().findViewById(R.id.player_sleep_timer_container);
         sleepTimerButton = bind.getRoot().findViewById(R.id.player_sleep_timer_button);
         sleepTimerLabel = bind.getRoot().findViewById(R.id.player_sleep_timer_label);
+        bind.getRoot().findViewById(R.id.player_podcast_rewind_button).setOnClickListener(v -> {
+            Player player = currentPlayer();
+            if (player != null) player.seekBack();
+        });
+        bind.getRoot().findViewById(R.id.player_podcast_forward_button).setOnClickListener(v -> {
+            Player player = currentPlayer();
+            if (player != null) player.seekForward();
+        });
         checkAndSetRatingContainerVisibility();
     }
 
@@ -345,6 +371,18 @@ public class PlayerControllerFragment extends Fragment {
             @Override
             public void onTracksChanged(@NonNull Tracks tracks) {
                 setMediaFormatFromFileReturnedByServer();
+            }
+
+            @Override
+            public void onAvailableCommandsChanged(@NonNull Player.Commands availableCommands) {
+                updatePodcastSeekButtonsEnabled(mediaBrowser);
+            }
+
+            @Override
+            public void onEvents(@NonNull Player player, @NonNull Player.Events events) {
+                if (events.containsAny(Player.EVENT_SEEK_BACK_INCREMENT_CHANGED, Player.EVENT_SEEK_FORWARD_INCREMENT_CHANGED)) {
+                    setMediaControllerUI(mediaBrowser);
+                }
             }
 
             @Override
@@ -504,6 +542,45 @@ public class PlayerControllerFragment extends Fragment {
 
         playerMediaBitrate.setOnClickListener(v -> toggleBitrateVisibility());
         playerMediaBitrate.setOnLongClickListener(v -> toggleQuickActionVisiblity());
+    }
+
+    private Player currentPlayer() {
+        if (com.eddyizm.tempus.lan.LanRemoteSession.isActive()) return remotePlayer;
+        return getBrowser();
+    }
+
+    private void setPodcastSeekButtonsVisible(boolean visible) {
+        int visibility = visible ? View.VISIBLE : View.GONE;
+        bind.getRoot().findViewById(R.id.player_podcast_rewind_button).setVisibility(visibility);
+        bind.getRoot().findViewById(R.id.player_podcast_forward_button).setVisibility(visibility);
+    }
+
+    @SuppressLint("PrivateResource")
+    private void setPodcastSeekButtonAmounts() {
+        setSeekButtonAmount(bind.getRoot().findViewById(R.id.player_podcast_rewind_button), Preferences.getPodcastSeekBackSeconds(), R.plurals.exo_controls_rewind_by_amount_description);
+        setSeekButtonAmount(bind.getRoot().findViewById(R.id.player_podcast_forward_button), Preferences.getPodcastSeekForwardSeconds(), R.plurals.exo_controls_fastforward_by_amount_description);
+    }
+
+    @SuppressLint("PrivateResource")
+    private void setMusicSeekButtonAmounts(Player player) {
+        setSeekButtonAmount(bind.getRoot().findViewById(R.id.exo_rew_with_amount), (int) (player.getSeekBackIncrement() / 1000), R.plurals.exo_controls_rewind_by_amount_description);
+        setSeekButtonAmount(bind.getRoot().findViewById(R.id.exo_ffwd_with_amount), (int) (player.getSeekForwardIncrement() / 1000), R.plurals.exo_controls_fastforward_by_amount_description);
+    }
+
+    private void setSeekButtonAmount(TextView button, int seconds, int descriptionRes) {
+        button.setText(String.valueOf(seconds));
+        button.setContentDescription(getResources().getQuantityString(descriptionRes, seconds, seconds));
+    }
+
+    private void updatePodcastSeekButtonsEnabled(Player player) {
+        if (bind == null) return;
+        setButtonEnabled(bind.getRoot().findViewById(R.id.player_podcast_rewind_button), player.isCommandAvailable(Player.COMMAND_SEEK_BACK));
+        setButtonEnabled(bind.getRoot().findViewById(R.id.player_podcast_forward_button), player.isCommandAvailable(Player.COMMAND_SEEK_FORWARD));
+    }
+
+    private void setButtonEnabled(View button, boolean enabled) {
+        button.setEnabled(enabled);
+        button.setAlpha(enabled ? 1f : MEDIA3_DISABLED_BUTTON_ALPHA);
     }
 
     private MediaBrowser getBrowser() {
@@ -721,10 +798,13 @@ public class PlayerControllerFragment extends Fragment {
             switch (mediaBrowser.getMediaMetadata().extras.getString("type", Constants.MEDIA_TYPE_MUSIC)) {
                 case Constants.MEDIA_TYPE_PODCAST:
                     bind.nowPlayingMediaControllerView.setShowShuffleButton(false);
-                    bind.nowPlayingMediaControllerView.setShowRewindButton(true);
+                    bind.nowPlayingMediaControllerView.setShowRewindButton(false);
                     bind.nowPlayingMediaControllerView.setShowPreviousButton(false);
                     bind.nowPlayingMediaControllerView.setShowNextButton(false);
-                    bind.nowPlayingMediaControllerView.setShowFastForwardButton(true);
+                    bind.nowPlayingMediaControllerView.setShowFastForwardButton(false);
+                    setPodcastSeekButtonsVisible(true);
+                    updatePodcastSeekButtonsEnabled(mediaBrowser);
+                    setPodcastSeekButtonAmounts();
                     bind.nowPlayingMediaControllerView.setRepeatToggleModes(RepeatModeUtil.REPEAT_TOGGLE_MODE_NONE);
                     bind.getRoot().findViewById(R.id.player_playback_speed_button).setVisibility(View.VISIBLE);
                     bind.getRoot().findViewById(R.id.player_skip_silence_toggle_button).setVisibility(View.VISIBLE);
@@ -737,6 +817,7 @@ public class PlayerControllerFragment extends Fragment {
                     bind.nowPlayingMediaControllerView.setShowPreviousButton(false);
                     bind.nowPlayingMediaControllerView.setShowNextButton(false);
                     bind.nowPlayingMediaControllerView.setShowFastForwardButton(false);
+                    setPodcastSeekButtonsVisible(false);
                     bind.nowPlayingMediaControllerView.setRepeatToggleModes(RepeatModeUtil.REPEAT_TOGGLE_MODE_NONE);
                     bind.getRoot().findViewById(R.id.player_playback_speed_button).setVisibility(View.GONE);
                     bind.getRoot().findViewById(R.id.player_skip_silence_toggle_button).setVisibility(View.GONE);
@@ -746,10 +827,12 @@ public class PlayerControllerFragment extends Fragment {
                 case Constants.MEDIA_TYPE_MUSIC:
                 default:
                     bind.nowPlayingMediaControllerView.setShowShuffleButton(true);
-                    bind.nowPlayingMediaControllerView.setShowRewindButton(false);
+                    bind.nowPlayingMediaControllerView.setShowRewindButton(Preferences.isMusicSeekButtonsEnabled());
                     bind.nowPlayingMediaControllerView.setShowPreviousButton(true);
                     bind.nowPlayingMediaControllerView.setShowNextButton(true);
-                    bind.nowPlayingMediaControllerView.setShowFastForwardButton(false);
+                    bind.nowPlayingMediaControllerView.setShowFastForwardButton(Preferences.isMusicSeekButtonsEnabled());
+                    setMusicSeekButtonAmounts(mediaBrowser);
+                    setPodcastSeekButtonsVisible(false);
                     bind.nowPlayingMediaControllerView.setRepeatToggleModes(
                             RepeatModeUtil.REPEAT_TOGGLE_MODE_ALL | RepeatModeUtil.REPEAT_TOGGLE_MODE_ONE);
                     bind.getRoot().findViewById(R.id.player_playback_speed_button).setVisibility(View.VISIBLE);

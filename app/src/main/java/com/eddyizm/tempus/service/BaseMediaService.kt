@@ -385,6 +385,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 Log.d(TAG, "onMediaItemTransition" + player.currentMediaItemIndex)
                 if (mediaItem == null) return
+                if (player === exoplayer) applyExoPlayerSeekIncrements(mediaItem)
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
                     reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
                     scheduleQueueSync()
@@ -896,6 +897,22 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         if (key == Preferences.UPNP_ENABLED) applyUpnpSwitch()
     }
 
+    private val seekIncrementsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key in Preferences.SEEK_INCREMENT_KEYS) {
+            applyExoPlayerSeekIncrements(exoplayer.currentMediaItem)
+            upnpPlayer?.refreshSeekIncrements()
+            onSeekIncrementSettingsChanged()
+        }
+    }
+
+    private fun applyExoPlayerSeekIncrements(item: MediaItem?) {
+        val increments = seekIncrementsOf(item)
+        exoplayer.setSeekBackIncrementMs(increments.backMs)
+        exoplayer.setSeekForwardIncrementMs(increments.forwardMs)
+    }
+
+    open fun onSeekIncrementSettingsChanged() = Unit
+
     private fun applyUpnpSwitch() {
         when (UpnpRoutesGate.change(Preferences.isUpnpEnabled(), upnpRouteProvider != null)) {
             UpnpRoutesGate.Change.REGISTER -> initializeUpnpRoutes()
@@ -955,6 +972,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         initializeNetworkListener()
         applyUpnpSwitch()
         App.getInstance().preferences.registerOnSharedPreferenceChangeListener(upnpSwitchListener)
+        App.getInstance().preferences.registerOnSharedPreferenceChangeListener(seekIncrementsListener)
         restorePlayerFromQueue(mediaLibrarySession.player)
     }
 
@@ -991,6 +1009,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         radioHeaderCheckExecutor.shutdown()
         if (::bitmapLoader.isInitialized) bitmapLoader.shutdown()
         App.getInstance().preferences.unregisterOnSharedPreferenceChangeListener(upnpSwitchListener)
+        App.getInstance().preferences.unregisterOnSharedPreferenceChangeListener(seekIncrementsListener)
         releaseUpnpRoutes()
         releasePlayers()
         mediaLibrarySession.release()

@@ -11,6 +11,7 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.PlaybackParameters
 import com.eddyizm.tempus.subsonic.models.Child
 import com.eddyizm.tempus.util.Constants
+import com.eddyizm.tempus.util.seekIncrementsOf
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
@@ -36,12 +37,14 @@ class LanPlayerAdapter : SimpleBasePlayer(Looper.getMainLooper()) {
             if (remote.connected) addAll(Player.COMMAND_PLAY_PAUSE, Player.COMMAND_SET_REPEAT_MODE,
                 Player.COMMAND_SET_SHUFFLE_MODE, Player.COMMAND_SET_VOLUME, Player.COMMAND_SET_SPEED_AND_PITCH)
             if (remote.connected && queue.isNotEmpty()) {
-                addAll(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_MEDIA_ITEM)
+                addAll(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+                    Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD)
                 add(Player.COMMAND_SEEK_TO_PREVIOUS)
                 if (remote.hasNext) addAll(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_NEXT)
                 if (remote.hasPrevious) add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
             }
         }.build()
+        val increments = seekIncrementsOf(playlist.getOrNull(index)?.mediaItem)
         return State.Builder().setAvailableCommands(commands).setPlaylist(playlist)
             .setCurrentMediaItemIndex(index)
             .setPlayWhenReady(remote.playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
@@ -49,6 +52,7 @@ class LanPlayerAdapter : SimpleBasePlayer(Looper.getMainLooper()) {
             .setPlaybackSuppressionReason(if (remote.playWhenReady && !remote.playing) Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS else Player.PLAYBACK_SUPPRESSION_REASON_NONE)
             .setRepeatMode(remote.repeat).setShuffleModeEnabled(remote.shuffle).setVolume(remote.volume)
             .setPlaybackParameters(PlaybackParameters(remote.speed, remote.pitch))
+            .setSeekBackIncrementMs(increments.backMs).setSeekForwardIncrementMs(increments.forwardMs)
             .setContentPositionMs(PositionSupplier { remote.positionAt(SystemClock.elapsedRealtime()) })
             .build()
     }

@@ -14,6 +14,7 @@ import com.google.android.gms.common.GoogleApiAvailability
 class MediaService : BaseMediaService(), SessionAvailabilityListener {
     private val automotiveRepository = AutomotiveRepository()
     private lateinit var castPlayer: CastPlayer
+    private lateinit var castSessionPlayer: SeekIncrementsForwardingPlayer
 
     @Suppress("DEPRECATION")
     private fun initializeCastPlayer() {
@@ -23,10 +24,11 @@ class MediaService : BaseMediaService(), SessionAvailabilityListener {
             CastContext.getSharedInstance(this, ContextCompat.getMainExecutor(this))
                 .addOnSuccessListener { castContext ->
                     castPlayer = CastPlayer(castContext, CastMediaItemConverter())
+                    castSessionPlayer = SeekIncrementsForwardingPlayer(castPlayer)
                     castPlayer.setSessionAvailabilityListener(this@MediaService)
                     initializePlayerListener(castPlayer)
                     if (castPlayer.isCastSessionAvailable)
-                        setPlayer(mediaLibrarySession.player, castPlayer)
+                        setPlayer(mediaLibrarySession.player, castSessionPlayer)
                 }
         }
     }
@@ -42,7 +44,7 @@ class MediaService : BaseMediaService(), SessionAvailabilityListener {
         super.playerInitHook()
         initializeCastPlayer()
         if (this::castPlayer.isInitialized && castPlayer.isCastSessionAvailable)
-            setPlayer(null, castPlayer)
+            setPlayer(null, castSessionPlayer)
     }
 
     override fun releasePlayers() {
@@ -54,12 +56,16 @@ class MediaService : BaseMediaService(), SessionAvailabilityListener {
         super.releasePlayers()
     }
 
+    override fun onSeekIncrementSettingsChanged() {
+        if (this::castSessionPlayer.isInitialized) castSessionPlayer.refreshSeekIncrements()
+    }
+
     override fun onCastSessionAvailable() {
         if (exoplayer.playWhenReady) castPlayer.playWhenReady = true
-        setPlayer(exoplayer, castPlayer)
+        setPlayer(exoplayer, castSessionPlayer)
     }
 
     override fun onCastSessionUnavailable() {
-        setPlayer(castPlayer, exoplayer)
+        setPlayer(castSessionPlayer, exoplayer)
     }
 }

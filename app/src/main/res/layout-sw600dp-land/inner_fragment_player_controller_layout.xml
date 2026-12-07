@@ -285,18 +285,42 @@
         app:srcCompat="@drawable/ic_shuffle"
         app:tint="?attr/colorOnPrimaryContainer" />
 
-    <ImageButton
-        android:id="@+id/exo_rew"
+    <TextView
+        android:id="@+id/exo_rew_with_amount"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        app:layout_constraintBottom_toBottomOf="@id/exo_position"
+        app:layout_constraintStart_toEndOf="@id/exo_position"
+        app:layout_constraintTop_toTopOf="@id/exo_position"
+        android:layout_marginStart="2dp"
+        android:background="@drawable/ic_replay_inset"
+        android:backgroundTint="?attr/colorOnPrimaryContainer"
+        android:foreground="@drawable/ripple_oval"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:paddingTop="9dp"
+        android:textSize="7sp"
+        android:textStyle="bold"
+        android:textColor="?attr/colorOnPrimaryContainer" />
+
+    <TextView
+        android:id="@+id/player_podcast_rewind_button"
         android:layout_width="42dp"
         android:layout_height="42dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_replay"
+        android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="@+id/player_play_pause_placeholder_view"
         app:layout_constraintEnd_toStartOf="@+id/player_play_pause_placeholder_view"
         app:layout_constraintStart_toEndOf="@id/placeholder_view_left"
         app:layout_constraintTop_toTopOf="@+id/player_play_pause_placeholder_view"
-        app:tint="?attr/colorOnPrimaryContainer" />
+        android:background="@drawable/ic_replay"
+        android:backgroundTint="?attr/colorOnPrimaryContainer"
+        android:foreground="@drawable/ripple_oval"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:paddingTop="4dp"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:textColor="?attr/colorOnPrimaryContainer" />
 
     <ImageButton
         android:id="@+id/exo_prev"
@@ -335,18 +359,42 @@
         app:srcCompat="@drawable/ic_skip_next"
         app:tint="?attr/colorOnPrimaryContainer" />
 
-    <ImageButton
-        android:id="@+id/exo_ffwd"
+    <TextView
+        android:id="@+id/exo_ffwd_with_amount"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        app:layout_constraintBottom_toBottomOf="@id/exo_duration"
+        app:layout_constraintEnd_toStartOf="@id/exo_duration"
+        app:layout_constraintTop_toTopOf="@id/exo_duration"
+        android:layout_marginEnd="2dp"
+        android:background="@drawable/ic_forward_inset"
+        android:backgroundTint="?attr/colorOnPrimaryContainer"
+        android:foreground="@drawable/ripple_oval"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:paddingTop="9dp"
+        android:textSize="7sp"
+        android:textStyle="bold"
+        android:textColor="?attr/colorOnPrimaryContainer" />
+
+    <TextView
+        android:id="@+id/player_podcast_forward_button"
         android:layout_width="42dp"
         android:layout_height="42dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:scaleType="fitCenter"
+        android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="@+id/player_play_pause_placeholder_view"
         app:layout_constraintEnd_toStartOf="@id/placeholder_view_right"
         app:layout_constraintStart_toEndOf="@+id/player_play_pause_placeholder_view"
         app:layout_constraintTop_toTopOf="@+id/player_play_pause_placeholder_view"
-        app:srcCompat="@drawable/ic_forward"
-        app:tint="?attr/colorOnPrimaryContainer" />
+        android:background="@drawable/ic_forward"
+        android:backgroundTint="?attr/colorOnPrimaryContainer"
+        android:foreground="@drawable/ripple_oval"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:paddingTop="4dp"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:textColor="?attr/colorOnPrimaryContainer" />
 
     <ImageButton
         android:id="@+id/exo_repeat_toggle"

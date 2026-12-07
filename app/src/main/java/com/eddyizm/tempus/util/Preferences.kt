@@ -15,6 +15,15 @@ object Preferences {
     const val THEME = "theme"
     const val UPNP_ENABLED = "upnp_enabled"
     const val LAN_REMOTE_ENABLED = "lan_remote_enabled"
+    const val MUSIC_SEEK_BUTTONS = "music_seek_buttons"
+    const val MUSIC_SEEK_BACK = "music_seek_back"
+    const val MUSIC_SEEK_FORWARD = "music_seek_forward"
+    const val PODCAST_SEEK_BACK = "podcast_seek_back"
+    const val PODCAST_SEEK_FORWARD = "podcast_seek_forward"
+
+    @JvmField
+    val SEEK_INCREMENT_KEYS = setOf(MUSIC_SEEK_BUTTONS, MUSIC_SEEK_BACK, MUSIC_SEEK_FORWARD, PODCAST_SEEK_BACK, PODCAST_SEEK_FORWARD)
+
     const val DARK_THEME_BLACK = "dark_theme_black"
     const val COLOR_ACCENT = "color_accent"
     const val DYNAMIC_COLOR_ACCENT = "dynamic_color_accent"
@@ -1004,6 +1013,31 @@ object Preferences {
     @JvmStatic
     fun isLanRemoteEnabled(): Boolean {
         return App.getInstance().preferences.getBoolean(LAN_REMOTE_ENABLED, false)
+    }
+
+    @JvmStatic
+    fun isMusicSeekButtonsEnabled(): Boolean {
+        return App.getInstance().preferences.getBoolean(MUSIC_SEEK_BUTTONS, false)
+    }
+
+    @JvmStatic
+    fun getMusicSeekBackSeconds(): Int {
+        return App.getInstance().preferences.getString(MUSIC_SEEK_BACK, "10")!!.toInt()
+    }
+
+    @JvmStatic
+    fun getMusicSeekForwardSeconds(): Int {
+        return App.getInstance().preferences.getString(MUSIC_SEEK_FORWARD, "10")!!.toInt()
+    }
+
+    @JvmStatic
+    fun getPodcastSeekBackSeconds(): Int {
+        return App.getInstance().preferences.getString(PODCAST_SEEK_BACK, "5")!!.toInt()
+    }
+
+    @JvmStatic
+    fun getPodcastSeekForwardSeconds(): Int {
+        return App.getInstance().preferences.getString(PODCAST_SEEK_FORWARD, "15")!!.toInt()
     }
 
     @JvmStatic

@@ -218,6 +218,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         actionAutoDownloadLyrics();
         actionMiniPlayerHeart();
         actionLanRemote();
+        actionMusicSeekButtons();
         actionShortcutsRecentPlaylists();
         actionShortcutsManage();
 
@@ -317,6 +318,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         resetVisibility(screen);
 
         checkSystemEqualizer();
+        checkMusicSeekButtons();
         checkCacheStorage();
         checkStorage();
         checkDownloadDirectory();
@@ -434,6 +436,26 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
                 equalizer.setVisible(false);
             }
         }
+    }
+
+    private void checkMusicSeekButtons() {
+        boolean enabled = Preferences.isMusicSeekButtonsEnabled();
+        Preference seekBack = findPreference(Preferences.MUSIC_SEEK_BACK);
+        if (seekBack != null) seekBack.setVisible(enabled);
+        Preference seekForward = findPreference(Preferences.MUSIC_SEEK_FORWARD);
+        if (seekForward != null) seekForward.setVisible(enabled);
+    }
+
+    private void actionMusicSeekButtons() {
+        SwitchPreference preference = findPreference(Preferences.MUSIC_SEEK_BUTTONS);
+        if (preference == null) return;
+
+        preference.setOnPreferenceChangeListener((pref, newValue) -> {
+            getListView().post(() -> {
+                if (getView() != null) applyAccordionState();
+            });
+            return true;
+        });
     }
 
     private void checkCacheStorage() {

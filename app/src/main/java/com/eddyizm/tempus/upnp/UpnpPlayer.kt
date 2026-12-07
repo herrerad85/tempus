@@ -22,6 +22,7 @@ import androidx.media3.common.util.UnstableApi
 import com.eddyizm.tempus.service.MediaManager
 import com.eddyizm.tempus.util.Constants
 import com.eddyizm.tempus.util.MusicUtil
+import com.eddyizm.tempus.util.seekIncrementsOf
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.ListeningExecutorService
@@ -208,6 +209,7 @@ class UpnpPlayer(
         }
 
         val volume = deviceVolume
+        val increments = seekIncrementsOf(currentEntry()?.item)
         val state = State.Builder()
             .setAvailableCommands(if (volume != null) commandsWithVolume else commands)
             .setPlayerError(error)
@@ -224,6 +226,8 @@ class UpnpPlayer(
             .setCurrentMediaItemIndex(index.coerceIn(0, maxOf(0, items.size - 1)))
             .setRepeatMode(repeatMode)
             .setContentPositionMs(position)
+            .setSeekBackIncrementMs(increments.backMs)
+            .setSeekForwardIncrementMs(increments.forwardMs)
 
         if (volume != null) {
             state.setDeviceInfo(DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE).setMaxVolume(maxVolume).build())
@@ -1158,6 +1162,10 @@ class UpnpPlayer(
         positionAt = (sentAt + arrivedAt) / 2
     }
 
+    fun refreshSeekIncrements() {
+        invalidateLater()
+    }
+
     private fun invalidateLater() = handler.post { if (!released) invalidateState() }
 
     companion object {
@@ -1238,6 +1246,8 @@ class UpnpPlayer(
             Player.COMMAND_STOP,
             Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
             Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_BACK,
+            Player.COMMAND_SEEK_FORWARD,
             Player.COMMAND_SEEK_TO_NEXT,
             Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
             Player.COMMAND_SEEK_TO_PREVIOUS,
