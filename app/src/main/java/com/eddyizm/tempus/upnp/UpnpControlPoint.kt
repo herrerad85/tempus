@@ -183,6 +183,7 @@ open class UpnpControlPoint(
 
     fun positionInfo(device: UpnpDevice): Map<String, String> =
         soap(requireAvTransport(device), UpnpDevice.AV_TRANSPORT, "GetPositionInfo", listOf("InstanceID" to "0"))
+            .mapValues { (name, value) -> if (name == "TrackURI") unescapeAmpersands(value) else value }
 
     fun setVolume(device: UpnpDevice, volume: Int) {
         val control = device.controlUrls[UpnpDevice.RENDERING_CONTROL]
@@ -420,5 +421,8 @@ open class UpnpControlPoint(
             .replace("<", "&lt;")
             .replace(">", "&gt;")
             .replace("\"", "&quot;")
+
+        @JvmStatic
+        fun unescapeAmpersands(value: String): String = value.replace("&amp;", "&")
     }
 }

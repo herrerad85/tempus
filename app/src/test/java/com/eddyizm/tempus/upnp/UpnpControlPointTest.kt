@@ -279,6 +279,58 @@ class UpnpControlPointTest {
         assertEquals("Action not authorized", out["errorDescription"])
     }
 
+    private val streamUrl = "http://192.0.2.5:4533/rest/stream?u=user&t=token&s=salt&v=1.16.1&id=abc"
+
+    private val streamUrlInMetadata = "http://192.0.2.5:4533/rest/stream?u=user&amp;amp;id=abc"
+
+    private fun positionReply(trackUriText: String): String = """
+        <?xml version="1.0"?>
+        <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+          <s:Body>
+            <u:GetPositionInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+              <Track>1</Track>
+              <TrackDuration>00:03:20</TrackDuration>
+              <TrackMetaData>&lt;DIDL-Lite&gt;&lt;res&gt;$streamUrlInMetadata&lt;/res&gt;&lt;/DIDL-Lite&gt;</TrackMetaData>
+              <TrackURI>$trackUriText</TrackURI>
+              <RelTime>00:00:12</RelTime>
+            </u:GetPositionInfoResponse>
+          </s:Body>
+        </s:Envelope>
+    """.trimIndent()
+
+    @Test
+    fun aTrackUriWithoutAnAmpersandIsReturnedUnchanged() {
+        val url = "http://192.0.2.5:4533/rest/stream/My%20Song.flac"
+
+        assertEquals(url, UpnpControlPoint.unescapeAmpersands(url))
+    }
+
+    @Test
+    fun anEscapedAmpersandIsDecodedOnlyOnce() {
+        assertEquals("u=user&amp;id=abc", UpnpControlPoint.unescapeAmpersands("u=user&amp;amp;id=abc"))
+    }
+
+    @Test
+    fun thePositionReportNamesTheUrlThatWasSentWhenTheRendererEscapesItTwice() {
+        val location = "http://192.0.2.10:1549/"
+        val reply = positionReply(
+            "http://192.0.2.5:4533/rest/stream?u=user&amp;amp;t=token&amp;amp;s=salt&amp;amp;v=1.16.1&amp;amp;id=abc"
+        )
+        val controlPoint = UpnpControlPoint(
+            clientAnswering(mapOf("http://192.0.2.10:1549/AVTransport/control.xml" to reply))
+        )
+        val device = UpnpDevice.parseDescription(relativeDescription, location).single()
+
+        val position = controlPoint.positionInfo(device)
+
+        assertEquals(streamUrl, position["TrackURI"])
+        assertEquals("00:00:12", position["RelTime"])
+        assertEquals(
+            "<DIDL-Lite><res>http://192.0.2.5:4533/rest/stream?u=user&amp;id=abc</res></DIDL-Lite>",
+            position["TrackMetaData"]
+        )
+    }
+
     @Test
     fun aTransitionRefusalIsToldFromOtherCodes() {
         assertTrue(UpnpException(701, "Transition not available").isTransitionRefused)
