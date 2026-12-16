@@ -79,6 +79,7 @@ class LoginServerFragment : Fragment() {
         initClientCertSwitch()
         initClientCertField()
         initCustomHeadersSwitch()
+        initBasicAuthSwitch()
     }
 
     @OptIn(UnstableApi::class)
@@ -103,7 +104,10 @@ class LoginServerFragment : Fragment() {
             timestamp = 0,
             isLowSecurity = false,
             clientCert = "",
-            customHeaders = ""
+            customHeaders = "",
+            isBasicAuth = false,
+            proxyUsername = "",
+            proxyPassword = ""
         )
 
         serverViewModel.allServers.observe(viewLifecycleOwner) { servers ->
@@ -118,7 +122,10 @@ class LoginServerFragment : Fragment() {
                     timestamp = server.timestamp,
                     isLowSecurity = server.isLowSecurity,
                     clientCert = server.clientCert,
-                    customHeaders = server.customHeaders
+                    customHeaders = server.customHeaders,
+                    isBasicAuth = server.isBasicAuth,
+                    proxyUsername = server.proxyUsername,
+                    proxyPassword = server.proxyPassword
                 )
             } ?: emptyList())
             val adapter = ArrayAdapter(
@@ -166,6 +173,10 @@ class LoginServerFragment : Fragment() {
         binding.serverHeadersSwitch.isChecked = false
         binding.serverHeadersFieldContainer.visibility = View.GONE
         binding.serverHeadersField.setText("")
+        binding.serverBasicAuthSwitch.isChecked = false
+        binding.serverBasicAuthFieldContainer.visibility = View.GONE
+        binding.serverProxyUserField.setText("")
+        binding.serverProxyPasswordField.setText("")
     }
 
     private fun onNonFirstServerSelected(position: Int) {
@@ -207,6 +218,18 @@ class LoginServerFragment : Fragment() {
             binding.serverHeadersSwitch.isChecked = false
             binding.serverHeadersFieldContainer.visibility = View.GONE
             binding.serverHeadersField.setText("")
+        }
+
+        if (serverList[position].isBasicAuth) {
+            binding.serverBasicAuthSwitch.isChecked = true
+            binding.serverBasicAuthFieldContainer.visibility = View.VISIBLE
+            binding.serverProxyUserField.setText(serverList[position].proxyUsername ?: "")
+            binding.serverProxyPasswordField.setText(serverList[position].proxyPassword ?: "")
+        } else {
+            binding.serverBasicAuthSwitch.isChecked = false
+            binding.serverBasicAuthFieldContainer.visibility = View.GONE
+            binding.serverProxyUserField.setText("")
+            binding.serverProxyPasswordField.setText("")
         }
     }
 
@@ -299,6 +322,20 @@ class LoginServerFragment : Fragment() {
         }
     }
 
+    fun initBasicAuthSwitch() {
+        binding.serverBasicAuthSwitch.setOnClickListener {
+            if (binding.serverBasicAuthSwitch.isChecked) {
+                binding.serverBasicAuthFieldContainer.visibility = View.VISIBLE
+                binding.serverProxyUserField.setText(serverList[selectedServerPosition].proxyUsername ?: "")
+                binding.serverProxyPasswordField.setText(serverList[selectedServerPosition].proxyPassword ?: "")
+            } else {
+                binding.serverBasicAuthFieldContainer.visibility = View.GONE
+                binding.serverProxyUserField.setText("")
+                binding.serverProxyPasswordField.setText("")
+            }
+        }
+    }
+
     fun updateLegacySharedPreferences() {
 
         val s: Server = serverList[selectedServerPosition]
@@ -311,6 +348,9 @@ class LoginServerFragment : Fragment() {
         val localAddress: String = s.localAddress ?: s.address
         val clientCert: String = s.clientCert ?: ""
         val customHeaders: String = s.customHeaders ?: ""
+        val basicAuth: Boolean = s.isBasicAuth
+        val proxyUsername: String = s.proxyUsername ?: ""
+        val proxyPassword: String = s.proxyPassword ?: ""
 
         App.getInstance().preferences.edit { putString("server_id", serverId) }
         App.getInstance().preferences.edit { putString("server", server) }
@@ -320,6 +360,9 @@ class LoginServerFragment : Fragment() {
         App.getInstance().preferences.edit { putString("local_address", localAddress) }
         App.getInstance().preferences.edit { putString("client_cert", clientCert) }
         App.getInstance().preferences.edit { putString("custom_headers", customHeaders) }
+        App.getInstance().preferences.edit { putBoolean("basic_auth", basicAuth) }
+        App.getInstance().preferences.edit { putString("proxy_username", proxyUsername) }
+        App.getInstance().preferences.edit { putString("proxy_password", proxyPassword) }
 
         App.getSubsonicClientInstance(true)
 
@@ -364,6 +407,8 @@ class LoginServerFragment : Fragment() {
 
         val errMsgEmpty: String = getString(R.string.la_server_field_server_empty_error)
         val errMsgUrl: String = getString(R.string.la_server_field_server_url_error)
+        val isProxyUsernameEmpty = binding.serverProxyUserField.text.toString().trim().isEmpty()
+        val isProxyPasswordEmpty = binding.serverProxyPasswordField.text.toString().isBlank()
         if (binding.serverNameField.text.toString().isEmpty()) {
             binding.serverNameField.error = errMsgEmpty
             return false
@@ -378,6 +423,15 @@ class LoginServerFragment : Fragment() {
             return false
         } else if (!urlSanitization(binding.serverPublicUrlField.text.toString())) {
             binding.serverPublicUrlField.error = errMsgUrl
+            return false
+        } else if (binding.serverBasicAuthSwitch.isChecked
+            && binding.serverPublicUrlField.text.toString().toHttpUrlOrNull()?.isHttps != true
+        ) {
+            binding.serverPublicUrlField.error = getString(R.string.la_server_field_basic_auth_https_error)
+            return false
+        } else if (binding.serverBasicAuthSwitch.isChecked && isProxyUsernameEmpty != isProxyPasswordEmpty) {
+            val emptyField = if (isProxyUsernameEmpty) binding.serverProxyUserField else binding.serverProxyPasswordField
+            emptyField.error = getString(R.string.la_server_field_proxy_login_incomplete_error)
             return false
         } else if (binding.serverLocalUrlSwitch.isChecked
             && binding.serverLocalUrlField.text.toString().isEmpty()) {
@@ -418,7 +472,12 @@ class LoginServerFragment : Fragment() {
         timestamp = System.currentTimeMillis(),
         isLowSecurity = binding.serverPlaintextPassowrd.isChecked,
         clientCert = binding.serverCertField.text.toString(),
-        customHeaders = binding.serverHeadersField.text.toString().trim().ifEmpty { null }
+        customHeaders = binding.serverHeadersField.text.toString().trim().ifEmpty { null },
+        isBasicAuth = binding.serverBasicAuthSwitch.isChecked,
+        proxyUsername = binding.serverProxyUserField.text.toString().trim()
+            .takeIf { binding.serverBasicAuthSwitch.isChecked && it.isNotEmpty() },
+        proxyPassword = binding.serverProxyPasswordField.text.toString()
+            .takeIf { binding.serverBasicAuthSwitch.isChecked && it.isNotBlank() }
     )
 
     // TODO: Test is only enabled for a saved server. It reads the form, so it could also run for
@@ -438,7 +497,12 @@ class LoginServerFragment : Fragment() {
         val server = serverFromForm(serverList[selectedServerPosition].serverId)
         val testServer = ServerContext(
             addresses = listOf(server.address, server.localAddress),
-            customHeaders = server.customHeaders
+            customHeaders = server.customHeaders,
+            username = server.username,
+            password = server.password,
+            basicAuth = server.isBasicAuth,
+            proxyUsername = server.proxyUsername,
+            proxyPassword = server.proxyPassword
         )
         val testId = ++currentTestId
         ServerHeaders.setTestServer(testServer)
@@ -457,6 +521,10 @@ class LoginServerFragment : Fragment() {
                 }
 
                 override fun onError(exception: Exception) {
+                    LoginFailureMessages.forFailure(exception, server.isBasicAuth, server.address)?.let {
+                        showTestResult(testId, testServer, it, null, Toast.LENGTH_LONG)
+                        return
+                    }
                     // The server answered, so this is not a network fault. With no network at
                     // all it never answered, and the cache makes a 504 of its own that arrives
                     // here instead of through onNetworkFailure.

@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.Mockito.mockStatic
 
 class ServerHeadersTest {
     private val serverUrl = "https://music.example.com"
@@ -118,6 +119,113 @@ class ServerHeadersTest {
         val source = register { mapOf("X-Ok" to "1") }
         ServerHeaders.unregister(source)
         assertTrue(ServerHeaders.getHeadersForUrl("$serverUrl/x", server()).isEmpty())
+    }
+
+    private fun basicAuthServer(
+        basicAuth: Boolean = true,
+        proxyUsername: String? = null,
+        proxyPassword: String? = null,
+        customHeaders: String? = null
+    ) = ServerContext(
+        addresses = listOf(serverUrl, "http://music.example.com", "http://192.168.1.5:4533"),
+        customHeaders = customHeaders,
+        username = "user",
+        password = "pass",
+        basicAuth = basicAuth,
+        proxyUsername = proxyUsername,
+        proxyPassword = proxyPassword
+    )
+
+    @Test
+    fun basicAuth_httpsServerUrlGetsSubsonicLogin() {
+        register(BasicAuthHeaderSource)
+        assertEquals(
+            mapOf("Authorization" to "Basic dXNlcjpwYXNz"),
+            ServerHeaders.getHeadersForUrl("$serverUrl/rest/ping", basicAuthServer())
+        )
+    }
+
+    @Test
+    fun basicAuth_notSentOverHttp() {
+        register(BasicAuthHeaderSource)
+        assertTrue(ServerHeaders.getHeadersForUrl("http://music.example.com/rest/ping", basicAuthServer()).isEmpty())
+        assertTrue(ServerHeaders.getHeadersForUrl("http://192.168.1.5:4533/rest/ping", basicAuthServer()).isEmpty())
+    }
+
+    @Test
+    fun basicAuth_usesProxyLoginWhenProxyUsernameIsSet() {
+        register(BasicAuthHeaderSource)
+        assertEquals(
+            mapOf("Authorization" to "Basic cHJveHk6c2VjcmV0"),
+            ServerHeaders.getHeadersForUrl("$serverUrl/rest/ping", basicAuthServer(proxyUsername = "proxy", proxyPassword = "secret"))
+        )
+    }
+
+    @Test
+    fun basicAuth_usesSubsonicLoginWhenProxyUsernameIsBlank() {
+        register(BasicAuthHeaderSource)
+        assertEquals(
+            mapOf("Authorization" to "Basic dXNlcjpwYXNz"),
+            ServerHeaders.getHeadersForUrl("$serverUrl/rest/ping", basicAuthServer(proxyUsername = " ", proxyPassword = "secret"))
+        )
+    }
+
+    @Test
+    fun basicAuthOff_sendsNoAuthorization() {
+        register(BasicAuthHeaderSource)
+        assertTrue(ServerHeaders.getHeadersForUrl("$serverUrl/rest/ping", basicAuthServer(basicAuth = false)).isEmpty())
+    }
+
+    @Test
+    fun basicAuth_customAuthorizationOverridesIt() {
+        register(BasicAuthHeaderSource)
+        assertEquals(
+            mapOf("Authorization" to "Bearer from-user"),
+            ServerHeaders.getHeadersForUrl("$serverUrl/rest/ping", basicAuthServer(customHeaders = "Authorization: Bearer from-user"))
+        )
+    }
+
+    @Test
+    fun basicAuth_notSentToOtherHosts() {
+        register(BasicAuthHeaderSource)
+        assertTrue(ServerHeaders.getHeadersForUrl("https://other.example.com/rest/ping", basicAuthServer()).isEmpty())
+    }
+
+    private fun headersForSignedInServer(
+        basicAuth: Boolean,
+        proxyUsername: String? = null,
+        proxyPassword: String? = null
+    ): Map<String, String> =
+        mockStatic(Preferences::class.java).use { preferences ->
+            preferences.`when`<Boolean> { Preferences.isBasicAuth() }.thenReturn(basicAuth)
+            preferences.`when`<String?> { Preferences.getInUseServerAddress() }.thenReturn(serverUrl)
+            preferences.`when`<String?> { Preferences.getServer() }.thenReturn(serverUrl)
+            preferences.`when`<String?> { Preferences.getUser() }.thenReturn("user")
+            preferences.`when`<String?> { Preferences.getPassword() }.thenReturn("pass")
+            preferences.`when`<String?> { Preferences.getProxyUsername() }.thenReturn(proxyUsername)
+            preferences.`when`<String?> { Preferences.getProxyPassword() }.thenReturn(proxyPassword)
+            ServerHeaders.getHeadersForActiveServer("$serverUrl/rest/ping")
+        }
+
+    @Test
+    fun signedInServer_basicAuthOnWithoutCustomHeadersGetsAuthorization() {
+        register(BasicAuthHeaderSource)
+        assertEquals(mapOf("Authorization" to "Basic dXNlcjpwYXNz"), headersForSignedInServer(basicAuth = true))
+    }
+
+    @Test
+    fun signedInServer_basicAuthOffWithoutCustomHeadersGetsNothing() {
+        register(BasicAuthHeaderSource)
+        assertTrue(headersForSignedInServer(basicAuth = false).isEmpty())
+    }
+
+    @Test
+    fun signedInServer_basicAuthOnSendsProxyLogin() {
+        register(BasicAuthHeaderSource)
+        assertEquals(
+            mapOf("Authorization" to "Basic cHJveHk6c2VjcmV0"),
+            headersForSignedInServer(basicAuth = true, proxyUsername = "proxy", proxyPassword = "secret")
+        )
     }
 
     // --- OkHttp interceptor ---

@@ -15,8 +15,10 @@ import com.eddyizm.tempus.model.Server;
 import com.eddyizm.tempus.subsonic.Subsonic;
 import com.eddyizm.tempus.subsonic.SubsonicPreferences;
 import com.eddyizm.tempus.ui.crash.CrashActivity;
+import com.eddyizm.tempus.util.BasicAuthHeaderSource;
 import com.eddyizm.tempus.util.ClientCertManager;
 import com.eddyizm.tempus.util.Preferences;
+import com.eddyizm.tempus.util.ServerHeaders;
 
 import cat.ereza.customactivityoncrash.config.CaocConfig;
 
@@ -57,6 +59,7 @@ public class App extends Application {
         preferences = PreferenceManager.getDefaultSharedPreferences(context);
 
         ClientCertManager.setupSslSocketFactory(context);
+        ServerHeaders.register(BasicAuthHeaderSource.INSTANCE);
     }
 
     public static App getInstance() {

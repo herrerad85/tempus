@@ -145,6 +145,23 @@ Devices that fetch the music themselves cannot send them:
 
 The values are stored on the device the same way as your password.
 
+#### Basic auth (reverse proxy login)
+
+For servers behind a reverse proxy that asks for a username and password on every request (e.g. Authelia, Authentik, or a password set in nginx, Caddy, Traefik or Apache), enable
+**Basic auth (reverse proxy login)** on the server in the server editor. Tempus then sends an `Authorization: Basic` header to that server.
+
+The **Proxy user name** and **Proxy password** fields are optional. When the proxy user name is empty, the server's own user name and password are used.
+
+Basic auth needs an `https` Public URL, and the header is never sent over plain `http`. A plain `http` local address is allowed, but it does not get the header.
+
+A custom `Authorization` header set under [Custom HTTP headers](#custom-http-headers) overrides it.
+
+After editing basic auth on the server you are signed in to, sign out and back in for it to take effect.
+
+Chromecast and UPnP/DLNA renderers (see [Playing on another device](#playing-on-another-device)) get a plain stream URL, so they cannot send it and will be refused by a proxy that requires it.
+
+The proxy password is stored on the device the same way as your password.
+
 [Back to top](#table-of-contents)
 
 ## Main Features

@@ -229,6 +229,67 @@
 
             </com.google.android.material.textfield.TextInputLayout>
 
+            <!-- Server basic auth switch -->
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/server_basic_auth_switch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:checked="false"
+                android:text="@string/la_server_switch_basic_auth"/>
+
+            <!-- Server basic auth fields -->
+            <LinearLayout
+                android:id="@+id/server_basic_auth_field_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginBottom="6dp"
+                    android:text="@string/la_server_basic_auth_help"
+                    android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/server_proxy_user_field_container"
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/server_proxy_user_field"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="@string/la_server_field_proxy_user" />
+
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/server_proxy_password_field_container"
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:textColorHint="?android:textColorHint"
+                    app:endIconMode="password_toggle"
+                    app:endIconTint="?android:textColorSecondary" >
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/server_proxy_password_field"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="@string/la_server_field_proxy_pass"
+                        android:inputType="textPassword"/>
+
+                </com.google.android.material.textfield.TextInputLayout>
+
+            </LinearLayout>
+
         </LinearLayout>
     </ScrollView>
 

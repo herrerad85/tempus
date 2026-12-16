@@ -48,7 +48,7 @@ public class SystemRepository {
                                 callback.onError(new Exception("Empty response"));
                             }
                         } else {
-                            callback.onError(new Exception(String.valueOf(response.code())));
+                            callback.onError(LoginFailureException.forHttpCode(response.code()));
                         }
                     }
 
@@ -57,7 +57,9 @@ public class SystemRepository {
                         // Retrofit sends a body it cannot read here too, so a server answering
                         // something that is not Subsonic would otherwise read as a network fault.
                         Exception failure = new Exception(t.getMessage());
-                        if (t instanceof IOException) {
+                        if (LoginFailureException.isUnreadableReply(t)) {
+                            callback.onError(new LoginFailureException(LoginFailureException.Reason.UNREADABLE_REPLY, t.getMessage()));
+                        } else if (t instanceof IOException) {
                             callback.onNetworkFailure(failure);
                         } else {
                             callback.onError(failure);

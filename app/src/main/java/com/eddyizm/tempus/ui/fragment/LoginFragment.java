@@ -24,6 +24,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import com.eddyizm.tempus.App;
 import com.eddyizm.tempus.R;
 import com.eddyizm.tempus.ui.login.LoginActivity;
+import com.eddyizm.tempus.ui.login.LoginFailureMessages;
 import com.eddyizm.tempus.ui.adapter.ServerAdapter;
 import com.eddyizm.tempus.databinding.FragmentLoginBinding;
 import com.eddyizm.tempus.interfaces.ClickCallback;
@@ -155,18 +156,23 @@ public class LoginFragment extends Fragment implements ClickCallback {
     @Override
     public void onServerClick(Bundle bundle) {
         Server server = bundle.getParcelable("server_object");
-        saveServerPreference(server.getServerId(), server.getAddress(), server.getLocalAddress(), server.getUsername(), server.getPassword(), server.isLowSecurity(), server.getClientCert(), server.getCustomHeaders());
+        saveServerPreference(server.getServerId(), server.getAddress(), server.getLocalAddress(), server.getUsername(), server.getPassword(), server.isLowSecurity(), server.getClientCert(), server.getCustomHeaders(), server.isBasicAuth(), server.getProxyUsername(), server.getProxyPassword());
 
         SystemRepository systemRepository = new SystemRepository();
         systemRepository.checkUserCredential(new SystemCallback() {
             @Override
             public void onError(Exception exception) {
+                Integer messageId = LoginFailureMessages.forFailure(exception, Preferences.isBasicAuth(), Preferences.getInUseServerAddress());
                 Preferences.switchInUseServerAddress();
                 resetServerPreference();
 
                 Context context = getContext();
                 if (context != null && isAdded()) {
-                    Toast.makeText(context, exception.getMessage(), Toast.LENGTH_SHORT).show();
+                    if (messageId != null) {
+                        Toast.makeText(context, messageId, Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(context, exception.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
                 }
             }
 
@@ -178,7 +184,7 @@ public class LoginFragment extends Fragment implements ClickCallback {
         });
     }
 
-    private void saveServerPreference(String serverId, String server, String localAddress, String user, String password, boolean isLowSecurity, String clientCert, String customHeaders) {
+    private void saveServerPreference(String serverId, String server, String localAddress, String user, String password, boolean isLowSecurity, String clientCert, String customHeaders, boolean isBasicAuth, String proxyUsername, String proxyPassword) {
         // Written only when the stored address belongs to another server. Tapping the same one
         // again has to keep the flip onError made, which is how a second attempt reaches the local
         // address. The server id cannot be the test, because onError clears it.
@@ -195,6 +201,9 @@ public class LoginFragment extends Fragment implements ClickCallback {
         Preferences.setLowSecurity(isLowSecurity);
         Preferences.setClientCert(clientCert);
         Preferences.setCustomHeaders(customHeaders);
+        Preferences.setBasicAuth(isBasicAuth);
+        Preferences.setProxyUsername(proxyUsername);
+        Preferences.setProxyPassword(proxyPassword);
 
         App.getSubsonicClientInstance(true);
     }
@@ -209,6 +218,9 @@ public class LoginFragment extends Fragment implements ClickCallback {
         Preferences.setLowSecurity(false);
         Preferences.setClientCert(null);
         Preferences.setCustomHeaders(null);
+        Preferences.setBasicAuth(false);
+        Preferences.setProxyUsername(null);
+        Preferences.setProxyPassword(null);
 
         App.getSubsonicClientInstance(true);
     }
