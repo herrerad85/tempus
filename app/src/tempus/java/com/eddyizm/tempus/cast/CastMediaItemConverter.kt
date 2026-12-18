@@ -24,11 +24,24 @@ class CastMediaItemConverter : MediaItemConverter {
 
     private val delegate = DefaultMediaItemConverter()
 
-    override fun toMediaQueueItem(mediaItem: MediaItem): MediaQueueItem =
-        delegate.toMediaQueueItem(withRemoteStream(withRemoteArtwork(mediaItem)))
+    private val sentItems = object : LinkedHashMap<String, MediaItem>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MediaItem>) =
+            size > MAX_SENT_ITEMS
+    }
 
+    override fun toMediaQueueItem(mediaItem: MediaItem): MediaQueueItem {
+        val queueItem = delegate.toMediaQueueItem(withRemoteStream(withRemoteArtwork(mediaItem)))
+        queueItem.media?.contentId?.let { synchronized(sentItems) { sentItems[it] = mediaItem } }
+        return queueItem
+    }
+
+    /**
+     * The item sent under the same content id, extras included. [DefaultMediaItemConverter]
+     * leaves the extras out.
+     */
     override fun toMediaItem(mediaQueueItem: MediaQueueItem): MediaItem =
-        delegate.toMediaItem(mediaQueueItem)
+        mediaQueueItem.media?.contentId?.let { synchronized(sentItems) { sentItems[it] } }
+            ?: delegate.toMediaItem(mediaQueueItem)
 
     private fun withRemoteArtwork(item: MediaItem): MediaItem {
         val artwork = item.mediaMetadata.artworkUri ?: return item
@@ -79,4 +92,8 @@ class CastMediaItemConverter : MediaItemConverter {
 
     private fun isLocal(uri: Uri): Boolean =
         uri.scheme == ContentResolver.SCHEME_CONTENT || uri.scheme == ContentResolver.SCHEME_FILE
+
+    private companion object {
+        const val MAX_SENT_ITEMS = 1000
+    }
 }
