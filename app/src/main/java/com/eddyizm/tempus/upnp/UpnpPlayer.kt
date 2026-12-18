@@ -1090,6 +1090,7 @@ class UpnpPlayer(
         val metadata = item.mediaMetadata
         // Tempus tags every item "audio", so protocolInfo keeps a wildcard media type. C1 plays FLAC.
         return UpnpControlPoint.didl(
+            item.mediaId.ifEmpty { "1" },
             url,
             metadata.title?.toString().orEmpty(),
             metadata.artist?.toString().orEmpty(),

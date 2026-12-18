@@ -290,8 +290,9 @@ class UpnpControlPointTest {
         // Credentials ride in the query string, so an unescaped ampersand truncates the URL.
         val url = "http://192.0.2.5:4533/rest/stream.view?u=user&p=secret&id=tr-1"
 
-        val didl = UpnpControlPoint.didl(url, "Title", "Artist", "Album", "audio/flac")
+        val didl = UpnpControlPoint.didl("tr-1", url, "Title", "Artist", "Album", "audio/flac")
 
+        assertTrue(didl.contains("<item id=\"tr-1\""))
         assertTrue(didl.contains("u=user&amp;p=secret&amp;id=tr-1"))
         assertEquals(false, didl.contains("u=user&p="))
         // Without the byte range flag the LG C1 gives up every seek within a second of accepting it.
@@ -300,7 +301,7 @@ class UpnpControlPointTest {
 
     @Test
     fun metadataTextThatLooksLikeMarkupDoesNotBreakTheDocument() {
-        val didl = UpnpControlPoint.didl("http://192.0.2.5/a.flac", "<b>Ampersand & Co</b>", "A", "B", "audio/flac")
+        val didl = UpnpControlPoint.didl("tr-1", "http://192.0.2.5/a.flac", "<b>Ampersand & Co</b>", "A", "B", "audio/flac")
 
         assertTrue(didl.contains("&lt;b&gt;Ampersand &amp; Co&lt;/b&gt;"))
     }

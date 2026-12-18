@@ -400,11 +400,11 @@ open class UpnpControlPoint(
         // Empty metadata is legal and several renderers then show nothing, so always send a real item.
         // DLNA.ORG_OP=01 declares byte range support. A wildcard there and the LG C1 drops a seek.
         @JvmStatic
-        fun didl(url: String, title: String, artist: String, album: String, mimeType: String): String =
+        fun didl(id: String, url: String, title: String, artist: String, album: String, mimeType: String): String =
             "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\"" +
                 " xmlns:dc=\"http://purl.org/dc/elements/1.1/\"" +
                 " xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
-                "<item id=\"1\" parentID=\"0\" restricted=\"1\">" +
+                "<item id=\"${escape(id)}\" parentID=\"0\" restricted=\"1\">" +
                 "<dc:title>${escape(title)}</dc:title>" +
                 "<upnp:artist>${escape(artist)}</upnp:artist>" +
                 "<upnp:album>${escape(album)}</upnp:album>" +
