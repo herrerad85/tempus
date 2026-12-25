@@ -22,7 +22,8 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.eddyizm.tempus.App
 import com.eddyizm.tempus.R
-import com.eddyizm.tempus.car.CarQueue
+import com.eddyizm.tempus.queue.PlatformQueue
+import com.eddyizm.tempus.queue.withoutQueuePosition
 import com.eddyizm.tempus.subsonic.base.ApiResponse
 import com.eddyizm.tempus.subsonic.models.ResponseStatus
 import com.eddyizm.tempus.util.Constants
@@ -211,7 +212,7 @@ open class BaseSessionCallback(
                 }
             }.build()
 
-    // Omit COMMAND_GET_TIMELINE for legacy controllers and the media notification controller
+    // Omit COMMAND_GET_TIMELINE for legacy controllers, and for the media notification controller on long queues,
     // so MediaSessionLegacyStub does not serialize the entire playlist into
     // MediaSessionCompat.QueueItem instances (causes system-wide OOM on large queues).
     @OptIn(UnstableApi::class)
@@ -220,7 +221,7 @@ open class BaseSessionCallback(
             .remove(Player.COMMAND_GET_TIMELINE)
             .build()
 
-    val carQueue = CarQueue(mediaNotificationSessionCommands, legacyPlayerCommands)
+    val platformQueue = PlatformQueue(mediaNotificationSessionCommands, legacyPlayerCommands)
 
     // ─────────────────────────────────────────────────────────────
     // onConnect
@@ -244,7 +245,7 @@ open class BaseSessionCallback(
     ): MediaSession.ConnectionResult {
         val playerCommands =
             if (session.isMediaNotificationController(controller)) {
-                carQueue.connectNotificationController(session)
+                platformQueue.connectNotificationController(session)
             } else if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
                 legacyPlayerCommands
             } else {
@@ -257,9 +258,9 @@ open class BaseSessionCallback(
             || session.isAutomotiveController(controller)
             || session.isAutoCompanionController(controller)) {
             Log.d(TAG, "onConnect: remove and add listener")
-            currentSession?.let { session.player.removeListener(playerListener) }
+            currentSession?.let { session.player.withoutQueuePosition().removeListener(playerListener) }
             currentSession = session
-            session.player.addListener(playerListener)
+            session.player.withoutQueuePosition().addListener(playerListener)
             FavoriteRegistry.onChange = Runnable {
                 mainHandler.removeCallbacks(layoutUpdate)
                 mainHandler.post(layoutUpdate)

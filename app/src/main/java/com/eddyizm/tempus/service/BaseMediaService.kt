@@ -34,8 +34,6 @@ import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import com.eddyizm.tempus.App
 import com.eddyizm.tempus.equalizer.BuiltinBackend
-import com.eddyizm.tempus.car.CarConnectionWatcher
-import com.eddyizm.tempus.car.CarQueue
 import com.eddyizm.tempus.equalizer.EqualizerBackend
 import com.eddyizm.tempus.equalizer.EqualizerManager
 import com.eddyizm.tempus.equalizer.ExternalBackend
@@ -44,6 +42,9 @@ import com.eddyizm.tempus.equalizer.ParametricBackend
 import com.eddyizm.tempus.equalizer.ParametricEqAudioProcessor
 import com.eddyizm.tempus.output.OutputManager
 import com.eddyizm.tempus.output.PlaybackOutput
+import com.eddyizm.tempus.queue.PlatformQueue
+import com.eddyizm.tempus.queue.QueuePositionPlayer
+import com.eddyizm.tempus.queue.withoutQueuePosition
 import com.eddyizm.tempus.repository.QueueRepository
 import com.eddyizm.tempus.subsonic.base.ApiResponse
 import com.eddyizm.tempus.subsonic.models.NowPlayingEntry
@@ -88,8 +89,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     protected lateinit var exoplayer: ExoPlayer
     protected lateinit var mediaLibrarySession: MediaLibrarySession
     protected var sessionCallback: MediaLibrarySession.Callback? = null
-    private var carQueue: CarQueue? = null
-    private var carConnectionWatcher: CarConnectionWatcher? = null
+    private var platformQueue: PlatformQueue? = null
     private lateinit var bitmapLoader: SyncBitmapLoader
     private lateinit var networkCallback: CustomNetworkCallback
     private lateinit var equalizerManager: EqualizerManager
@@ -877,10 +877,10 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     private fun initializeOutputs() {
         outputManager = OutputManager(exoplayer, object : OutputManager.Session {
             override var player: Player
-                get() = mediaLibrarySession.player
+                get() = mediaLibrarySession.player.withoutQueuePosition()
                 set(value) {
-                    carQueue?.follow(value)
-                    mediaLibrarySession.player = value
+                    platformQueue?.follow(value)
+                    mediaLibrarySession.player = QueuePositionPlayer(value)
                 }
 
             override fun onPlayerChanged(oldPlayer: Player, newPlayer: Player) {
@@ -913,9 +913,6 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         WidgetPartialUpdater.rememberConfiguration(resources.configuration)
 
         playerInitHook()
-        carConnectionWatcher = CarConnectionWatcher(this) { connected ->
-            carQueue?.setCarConnected(connected)
-        }.also { it.start() }
         initializeEqualizer()
         initializeNetworkListener()
         initializeOutputs()
@@ -944,7 +941,6 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         // Process scoped, so it outlives the service unless it is cleared here.
         MediaServiceExtensionRegistry.handler = null
         FavoriteRegistry.onChange = null
-        carConnectionWatcher?.release()
         releaseNetworkCallback()
         equalizerManager.release(exoplayer.audioSessionId)
         ReplayGainUtil.release()
@@ -1036,14 +1032,14 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         bitmapLoader = SyncBitmapLoader(applicationContext)
 
         val callback = getMediaLibrarySessionCallback()
-        carQueue = (callback as? BaseSessionCallback)?.carQueue?.also { it.follow(player) }
+        platformQueue = (callback as? BaseSessionCallback)?.platformQueue?.also { it.follow(player) }
         mediaLibrarySession =
-            MediaLibrarySession.Builder(this, player, callback)
+            MediaLibrarySession.Builder(this, QueuePositionPlayer(player), callback)
                 .setSessionActivity(sessionActivityPendingIntent)
                 .setPeriodicPositionUpdateEnabled(false)
                 .setBitmapLoader(bitmapLoader)
                 .build()
-        carQueue?.attach(mediaLibrarySession)
+        platformQueue?.attach(mediaLibrarySession)
     }
 
     private fun initializeNetworkListener() {
@@ -1187,7 +1183,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     }
 
     private fun checkRadioHttpHeaders() {
-        val player = mediaLibrarySession.player
+        val player = mediaLibrarySession.player.withoutQueuePosition()
         val currentItem = player.currentMediaItem ?: return
         val extras = currentItem.mediaMetadata.extras
         val mediaType = extras?.getString("type")
@@ -1386,7 +1382,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         private fun restartIfFailed() {
             lastPlayerErrorRecoveryMs = 0L
 
-            val player = mediaLibrarySession.player
+            val player = mediaLibrarySession.player.withoutQueuePosition()
             if (player === exoplayer && player.playbackState == Player.STATE_IDLE && player.playerError != null && !stoppedSinceError) {
                 if (SystemClock.elapsedRealtime() < restartableUntilMs) player.prepare()
                 else Log.d(TAG, "Player error is too old to restart")

@@ -14,6 +14,8 @@ import androidx.media3.session.SessionResult
 import androidx.media3.session.MediaSession.ControllerInfo
 import com.eddyizm.tempus.App
 import com.eddyizm.tempus.R
+import com.eddyizm.tempus.queue.PLATFORM_QUEUE_LIMIT
+import com.eddyizm.tempus.queue.QueuePositionPlayer
 import com.eddyizm.tempus.util.Constants
 import com.eddyizm.tempus.util.FavoriteRegistry
 import com.google.common.util.concurrent.Futures
@@ -24,6 +26,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Test
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.verify
@@ -111,8 +114,6 @@ class BaseSessionCallbackTest {
 
         mockConstruction(SessionCommand::class.java).use {
             val callback = BaseSessionCallback(context, service)
-            callback.carQueue.attach(session)
-            callback.carQueue.setCarConnected(true)
             val result = callback.onConnect(session, controller)
             assertSame(callback.legacyPlayerCommands, result.availablePlayerCommands)
         }
@@ -143,7 +144,7 @@ class BaseSessionCallbackTest {
     }
 
     @Test
-    fun onConnect_mediaNotificationControllerDoesNotReceiveTimelineCommand() {
+    fun onConnect_notificationControllerWithALongQueue_doesNotReceiveTimelineCommand() {
         val context = mock<Context>()
         val service = mock<BaseMediaService>()
         val session = mock<MediaSession>()
@@ -153,6 +154,7 @@ class BaseSessionCallbackTest {
         val preferences = mock<SharedPreferences>()
 
         whenever(context.getString(anyInt())).thenReturn("mock_string")
+        whenever(player.mediaItemCount).thenReturn(PLATFORM_QUEUE_LIMIT + 1)
         whenever(session.player).thenReturn(player)
         whenever(session.isMediaNotificationController(any())).thenReturn(true)
         whenever(session.isAutomotiveController(any())).thenReturn(false)
@@ -174,7 +176,7 @@ class BaseSessionCallbackTest {
     }
 
     @Test
-    fun onConnect_notificationControllerInTheCar_getsTheQueue() {
+    fun onConnect_notificationControllerWithAShortQueue_getsTheQueue() {
         val context = mock<Context>()
         val session = mock<MediaSession>()
         val player = mock<Player>()
@@ -193,17 +195,15 @@ class BaseSessionCallbackTest {
 
             mockConstruction(SessionCommand::class.java).use {
                 val callback = BaseSessionCallback(context, mock())
-                callback.carQueue.attach(session)
-                callback.carQueue.setCarConnected(true)
                 val result = callback.onConnect(session, notification)
 
-                assertSame(callback.carQueue.withQueue, result.availablePlayerCommands)
+                assertSame(callback.platformQueue.withQueue, result.availablePlayerCommands)
             }
         }
     }
 
     @Test
-    fun carQueueInTheCar_sendsTheNotificationSessionCommands() {
+    fun platformQueue_sendsTheNotificationSessionCommands() {
         val context = mock<Context>()
         val session = mock<MediaSession>()
         val player = mock<Player>()
@@ -215,8 +215,11 @@ class BaseSessionCallbackTest {
 
         mockConstruction(SessionCommand::class.java).use {
             val callback = BaseSessionCallback(context, mock())
-            callback.carQueue.attach(session)
-            callback.carQueue.setCarConnected(true)
+            callback.platformQueue.attach(session)
+            callback.platformQueue.onTimelineChanged(
+                mock(),
+                Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED
+            )
 
             verify(session).setAvailableCommands(
                 same(notification),
@@ -264,7 +267,7 @@ class BaseSessionCallbackTest {
         val newPlayer = mock<Player>()
 
         whenever(context.getString(anyInt())).thenReturn("mock_string")
-        whenever(session.player).thenReturn(oldPlayer)
+        whenever(session.player).thenReturn(QueuePositionPlayer(oldPlayer))
         whenever(session.isMediaNotificationController(any())).thenReturn(false)
         whenever(session.isAutomotiveController(any())).thenReturn(false)
         whenever(session.isAutoCompanionController(any())).thenReturn(false)
@@ -274,14 +277,15 @@ class BaseSessionCallbackTest {
             
             // 1. Initial connection
             callback.onConnect(session, controller)
-            verify(oldPlayer, times(1)).addListener(any())
+            val added = argumentCaptor<Player.Listener>()
+            verify(oldPlayer, times(1)).addListener(added.capture())
             
             // 2. Player changes (e.g. switch to Cast)
             callback.handlePlayerChanged(oldPlayer, newPlayer)
             
             // Should move the listener
-            verify(oldPlayer).removeListener(any())
-            verify(newPlayer).addListener(any())
+            verify(oldPlayer).removeListener(same(added.lastValue))
+            verify(newPlayer).addListener(same(added.lastValue))
         }
     }
 

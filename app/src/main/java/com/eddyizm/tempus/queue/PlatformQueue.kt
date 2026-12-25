@@ -1,4 +1,4 @@
-package com.eddyizm.tempus.car
+package com.eddyizm.tempus.queue
 
 import androidx.annotation.VisibleForTesting
 import androidx.media3.common.Player
@@ -7,15 +7,15 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommands
 
-internal const val CAR_QUEUE_LIMIT = 500
+internal const val PLATFORM_QUEUE_LIMIT = 500
 
 /**
- * The Android Auto queue, shown only while a car is connected and the queue holds at most
- * [CAR_QUEUE_LIMIT] items. Must be added to a player before the session's own listener, so a
+ * The queue Android hands to Bluetooth and Android Auto, shown only while it holds at most
+ * [PLATFORM_QUEUE_LIMIT] items. Must be added to a player before the session's own listener, so a
  * queue that grows past the limit is hidden before the session converts it.
  */
 @UnstableApi
-class CarQueue(
+class PlatformQueue(
     private val sessionCommands: SessionCommands,
     private val withoutQueue: Player.Commands
 ) : Player.Listener {
@@ -26,7 +26,6 @@ class CarQueue(
 
     private var session: MediaSession? = null
     private var player: Player? = null
-    private var carConnected = false
     private var shown = false
 
     fun attach(session: MediaSession) {
@@ -45,11 +44,6 @@ class CarQueue(
         return commands()
     }
 
-    fun setCarConnected(connected: Boolean) {
-        carConnected = connected
-        refresh()
-    }
-
     override fun onTimelineChanged(timeline: Timeline, reason: Int) = refresh()
 
     private fun refresh() {
@@ -62,7 +56,7 @@ class CarQueue(
     }
 
     private fun shouldShow(session: MediaSession): Boolean =
-        carConnected && session.player.mediaItemCount <= CAR_QUEUE_LIMIT
+        session.player.mediaItemCount <= PLATFORM_QUEUE_LIMIT
 
     private fun commands(): Player.Commands = if (shown) withQueue else withoutQueue
 }
